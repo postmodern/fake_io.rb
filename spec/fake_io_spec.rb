@@ -997,6 +997,56 @@ describe FakeIO do
     end
   end
 
+  describe "#ungetbyte" do
+    it "must return nil" do
+      byte = subject.getbyte
+
+      expect(subject.ungetbyte(byte)).to be_nil
+    end
+
+    it "must push integer bytes back in reverse call order before buffered data" do
+      subject.read(2)
+      subject.ungetbyte(0)
+      subject.ungetbyte(0xff)
+
+      expect(subject.getbyte).to eq(0xff)
+      expect(subject.getbyte).to eq(0)
+      expect(subject.getbyte).to eq(bytes[2])
+    end
+
+    it "must preserve the byte order within a String" do
+      subject.read(3)
+      subject.ungetbyte("abc")
+
+      expect(subject.read(3)).to eq("abc")
+    end
+
+    it "must decrement #pos by one for an integer byte" do
+      byte = subject.getbyte
+
+      expect { subject.ungetbyte(byte) }.to change(subject, :pos).by(-1)
+    end
+
+    it "must decrement #pos by the byte size of a multibyte String" do
+      subject.internal_encoding = Encoding::UTF_8
+      subject.read(4)
+      previous_pos = subject.pos
+      data         = "é"
+
+      subject.ungetbyte(data)
+
+      expect(previous_pos - subject.pos).to eq(data.bytesize)
+    end
+
+    it "must allow a byte to be read after reaching the end of the stream" do
+      subject.read
+      subject.ungetbyte(0xff)
+
+      expect(subject.getbyte).to eq(0xff)
+      expect(subject.getbyte).to be_nil
+    end
+  end
+
   describe "#ungetc" do
     it "should un-get characters back into the IO stream" do
       data = subject.read(4)
